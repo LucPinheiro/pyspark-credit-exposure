@@ -1,0 +1,585 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Credit Exposure Monitor · CIB</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            marino: { 950: "#04132e", 900: "#072146", 800: "#0b2d5e", 700: "#113a75", 600: "#1d4f96" },
+            acento: { 500: "#1973b8", 400: "#2d8fd5", 100: "#e3f0fa" },
+          },
+          fontFamily: { sans: ["Inter", "Segoe UI", "system-ui", "sans-serif"] },
+        },
+      },
+    };
+  </script>
+  <style>
+    .num { font-variant-numeric: tabular-nums; }
+    th[data-orden] { cursor: pointer; user-select: none; }
+    th[data-orden]:hover { color: #072146; }
+    .barra { border-radius: 0 4px 4px 0; }
+    .tab { border-color: transparent; color: #64748b; }
+    .tab:hover { color: #072146; background: #f8fafc; }
+    .tab[aria-selected="true"] { border-color: #1973b8; color: #072146; }
+    /* Paginador compacto: «1-20 / 500  [<][>]» */
+    .paginador { display: inline-flex; align-items: center; gap: 8px; font-size: 0.875rem; color: #475569; white-space: nowrap; }
+    .paginador .pag-valor { border-radius: 4px; padding: 2px 4px; font-weight: 600; color: #072146; font-variant-numeric: tabular-nums; }
+    .paginador .pag-valor:hover:not(:disabled) { background: #e3f0fa; cursor: text; }
+    .paginador .pag-valor:disabled { color: #94a3b8; }
+    .paginador .pag-input { width: 9ch; border: 1px solid #1973b8; border-radius: 4px; padding: 1px 4px; font-weight: 600; color: #072146; font-variant-numeric: tabular-nums; outline: none; box-shadow: 0 0 0 2px #e3f0fa; }
+    .paginador .pag-total { font-variant-numeric: tabular-nums; }
+    .paginador .pag-botones { display: inline-flex; }
+    .paginador .pag-btn { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; border: 1px solid #cbd5e1; background: #fff; color: #072146; }
+    .paginador .pag-btn + .pag-btn { margin-left: -1px; }
+    .paginador .pag-btn:first-child { border-radius: 4px 0 0 4px; }
+    .paginador .pag-btn:last-child { border-radius: 0 4px 4px 0; }
+    .paginador .pag-btn:hover:not(:disabled) { background: #e3f0fa; border-color: #1973b8; position: relative; }
+    .paginador .pag-btn:focus-visible { outline: 2px solid #1973b8; outline-offset: 1px; position: relative; }
+    .paginador .pag-btn:disabled { color: #cbd5e1; background: #f8fafc; cursor: not-allowed; }
+    .fila-grupo { cursor: pointer; }
+    .fila-grupo:focus-visible { outline: 2px solid #1973b8; outline-offset: -2px; }
+  </style>
+</head>
+<body class="bg-slate-100 font-sans text-slate-800 antialiased">
+
+  <!-- Cabecera -->
+  <header class="bg-marino-900 text-white">
+    <div class="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-6 py-5">
+      <div>
+        <p class="text-xs font-semibold uppercase tracking-[0.2em] text-acento-400">Corporate &amp; Investment Banking · Riesgo de Crédito</p>
+        <h1 class="mt-1 text-2xl font-semibold">Credit Exposure Monitor</h1>
+        <p id="meta" class="mt-1 text-sm text-slate-300">Cargando datos…</p>
+      </div>
+      <button id="btn-recalcular"
+              class="inline-flex items-center gap-2 rounded-md bg-acento-500 px-4 py-2.5 text-sm font-semibold text-white shadow hover:bg-acento-400 focus:outline-none focus:ring-2 focus:ring-acento-400 focus:ring-offset-2 focus:ring-offset-marino-900 disabled:cursor-wait disabled:opacity-70">
+        <svg id="icono-spin" class="hidden h-4 w-4 animate-spin" viewBox="0 0 24 24" fill="none">
+          <circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="3" opacity=".3"/>
+          <path d="M22 12a10 10 0 0 1-10 10" stroke="currentColor" stroke-width="3" stroke-linecap="round"/>
+        </svg>
+        <span id="txt-recalcular">Ejecutar Pipeline PySpark</span>
+      </button>
+    </div>
+  </header>
+
+  <main class="mx-auto max-w-7xl space-y-6 px-6 py-6">
+
+    <!-- Aviso / resultado -->
+    <div id="aviso" class="hidden rounded-md border px-4 py-3 text-sm" role="status"></div>
+
+    <!-- KPIs -->
+    <section class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4" aria-label="Indicadores clave">
+      <article class="rounded-lg border-t-4 border-marino-700 bg-white p-5 shadow-sm">
+        <p class="text-xs font-semibold uppercase tracking-wide text-slate-500">Exposición bruta total</p>
+        <p id="kpi-bruta" class="num mt-2 text-2xl font-semibold text-marino-900">—</p>
+        <p id="kpi-bruta-sub" class="mt-1 text-xs text-slate-500">&nbsp;</p>
+      </article>
+      <article class="rounded-lg border-t-4 border-acento-500 bg-white p-5 shadow-sm">
+        <p class="text-xs font-semibold uppercase tracking-wide text-slate-500">Exposición neta (EAD)</p>
+        <p id="kpi-ead" class="num mt-2 text-2xl font-semibold text-marino-900">—</p>
+        <p id="kpi-ead-sub" class="mt-1 text-xs text-slate-500">&nbsp;</p>
+      </article>
+      <article class="rounded-lg border-t-4 border-slate-400 bg-white p-5 shadow-sm">
+        <p class="text-xs font-semibold uppercase tracking-wide text-slate-500">Pérdida esperada (EL)</p>
+        <p id="kpi-el" class="num mt-2 text-2xl font-semibold text-marino-900">—</p>
+        <p id="kpi-el-sub" class="mt-1 text-xs text-slate-500">&nbsp;</p>
+      </article>
+      <article class="rounded-lg border-t-4 border-red-600 bg-white p-5 shadow-sm">
+        <p class="text-xs font-semibold uppercase tracking-wide text-slate-500">Grupos en alerta</p>
+        <p id="kpi-alertas" class="num mt-2 text-2xl font-semibold text-marino-900">—</p>
+        <p id="kpi-alertas-sub" class="mt-1 text-xs text-slate-500">&nbsp;</p>
+      </article>
+    </section>
+
+    <!-- Umbrales de gobernanza -->
+    <section id="umbrales" class="rounded-lg bg-marino-800 px-5 py-3 text-sm text-slate-200" aria-label="Reglas de gobernanza"></section>
+
+    <!-- Tabla con pestañas: grupos / operaciones -->
+    <section class="rounded-lg bg-white shadow-sm" aria-label="Exploración de la cartera">
+      <div class="flex flex-wrap items-end justify-between gap-3 border-b border-slate-200 px-5 pt-4">
+        <div role="tablist" aria-label="Vista de la cartera" class="flex gap-1">
+          <button role="tab" id="tab-grupos" data-tab="grupos" aria-selected="true" aria-controls="panel-grupos"
+                  class="tab -mb-px rounded-t-md border-b-2 px-4 py-2.5 text-sm font-semibold">Grupos Empresariales (—)</button>
+          <button role="tab" id="tab-operaciones" data-tab="operaciones" aria-selected="false" aria-controls="panel-operaciones"
+                  class="tab -mb-px rounded-t-md border-b-2 px-4 py-2.5 text-sm font-semibold">Operaciones Individuales (—)</button>
+        </div>
+        <p class="pb-2 text-xs text-slate-500">Concentración = % sobre la EAD total de la cartera.</p>
+      </div>
+
+      <!-- Pestaña 1: grupos -->
+      <div id="panel-grupos" role="tabpanel" aria-labelledby="tab-grupos">
+        <div class="flex flex-wrap items-center justify-between gap-3 px-5 py-3">
+          <p class="text-xs text-slate-500">Ordenable por columna. Pulsa un grupo para ver sus operaciones.</p>
+          <div class="flex flex-wrap items-center gap-3">
+            <input id="buscador" type="search" placeholder="Buscar grupo o sector…" aria-label="Buscar grupo o sector"
+                   class="w-56 rounded-md border border-slate-300 px-3 py-1.5 text-sm focus:border-acento-500 focus:outline-none focus:ring-1 focus:ring-acento-500">
+            <label class="flex items-center gap-2 text-sm text-slate-600">
+              <input id="solo-alertas" type="checkbox" class="h-4 w-4 rounded border-slate-300 text-acento-500">
+              Solo en alerta
+            </label>
+            <nav id="paginador-grupos" class="paginador" aria-label="Paginación de grupos"></nav>
+          </div>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="min-w-full text-sm">
+            <thead class="bg-slate-50 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
+              <tr>
+                <th class="px-4 py-3" data-orden="ranking">#</th>
+                <th class="px-4 py-3" data-orden="grupo_empresarial">Grupo</th>
+                <th class="px-4 py-3 text-right" data-orden="num_operaciones">Ops.</th>
+                <th class="px-4 py-3 text-right" data-orden="exposicion_neta">EAD</th>
+                <th class="px-4 py-3" data-orden="peso_cartera">Concentración</th>
+                <th class="px-4 py-3 text-right" data-orden="perdida_esperada">EL</th>
+                <th class="px-4 py-3 text-right" data-orden="exposicion_especulativa">EAD especulativa</th>
+                <th class="px-4 py-3">Alertas</th>
+              </tr>
+            </thead>
+            <tbody id="tabla-grupos" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Pestaña 2: operaciones -->
+      <div id="panel-operaciones" role="tabpanel" aria-labelledby="tab-operaciones" hidden>
+        <div class="flex flex-wrap items-center justify-between gap-3 px-5 py-3">
+          <div id="filtro-grupo" class="hidden items-center gap-2 text-sm">
+            <span class="text-slate-500">Filtrado por grupo:</span>
+            <span class="inline-flex items-center gap-1 rounded-full bg-acento-100 py-0.5 pl-3 pr-1 font-medium text-marino-900">
+              <span id="filtro-grupo-nombre"></span>
+              <button id="quitar-grupo" class="rounded-full px-1.5 text-marino-700 hover:bg-white" aria-label="Quitar filtro de grupo" title="Quitar filtro">✕</button>
+            </span>
+          </div>
+          <p id="sin-filtro-grupo" class="text-xs text-slate-500">Todas las operaciones de la cartera, ordenadas por ID.</p>
+          <div class="flex flex-wrap items-center gap-3">
+            <input id="buscador-ops" type="search" placeholder="Buscar empresa, grupo o ID…" aria-label="Buscar empresa, grupo o ID de operación"
+                   class="w-64 rounded-md border border-slate-300 px-3 py-1.5 text-sm focus:border-acento-500 focus:outline-none focus:ring-1 focus:ring-acento-500">
+            <nav id="paginador-ops" class="paginador" aria-label="Paginación de operaciones"></nav>
+          </div>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="min-w-full text-sm">
+            <thead class="bg-slate-50 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
+              <tr>
+                <th class="px-4 py-3">ID Operación</th>
+                <th class="px-4 py-3">Contraparte</th>
+                <th class="px-4 py-3">Grupo</th>
+                <th class="px-4 py-3">Sector</th>
+                <th class="px-4 py-3 text-right">Importe Bruto</th>
+                <th class="px-4 py-3 text-right">Garantía</th>
+                <th class="px-4 py-3 text-right">Exposición Neta (EAD)</th>
+                <th class="px-4 py-3">Rating</th>
+                <th class="px-4 py-3 text-right">Pérdida Esperada (EL)</th>
+              </tr>
+            </thead>
+            <tbody id="tabla-operaciones" class="divide-y divide-slate-100"></tbody>
+            <!-- Totales de todo el conjunto filtrado (calculados por la API, no por la interfaz) -->
+            <tfoot id="pie-totales" class="hidden border-t-2 border-marino-700 bg-acento-100/70 text-sm font-bold text-marino-900">
+              <tr>
+                <th scope="row" colspan="4" class="whitespace-nowrap px-4 py-3 text-left uppercase tracking-wide">
+                  Total filtrado (<span id="total-num-ops" class="num">0</span> operaciones)
+                </th>
+                <td id="total-bruto" class="num whitespace-nowrap px-4 py-3 text-right"></td>
+                <td id="total-garantia" class="num whitespace-nowrap px-4 py-3 text-right"></td>
+                <td id="total-ead" class="num whitespace-nowrap px-4 py-3 text-right"></td>
+                <td class="px-4 py-3"></td>
+                <td id="total-el" class="num whitespace-nowrap px-4 py-3 text-right"></td>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- Sectores -->
+    <section class="rounded-lg bg-white shadow-sm" aria-labelledby="titulo-sectores">
+      <div class="border-b border-slate-200 px-5 py-4">
+        <h2 id="titulo-sectores" class="text-base font-semibold text-marino-900">Exposición neta por sector</h2>
+        <p class="text-xs text-slate-500">EAD y peso sobre la cartera. Pasa el ratón para ver el detalle.</p>
+      </div>
+      <ul id="lista-sectores" class="grid grid-cols-1 gap-x-10 gap-y-3 px-5 py-4 md:grid-cols-2"></ul>
+    </section>
+
+    <footer class="pb-6 text-center text-xs text-slate-500">
+      Prueba de concepto con datos sintéticos y nombres ficticios. No afiliada a ninguna entidad financiera.
+      EAD = máx(bruto − garantía, 0) · EL = EAD × PD × LGD.
+    </footer>
+  </main>
+
+  <script>
+    const fmtEur = new Intl.NumberFormat("es-ES", { style: "currency", currency: "EUR", maximumFractionDigits: 0 });
+    const fmtEurExacto = new Intl.NumberFormat("es-ES", { style: "currency", currency: "EUR", minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const fmtMill = (v) => new Intl.NumberFormat("es-ES", { maximumFractionDigits: 1, minimumFractionDigits: 1 }).format(v / 1e6) + " M€";
+    const fmtPct = (v, d = 2) => new Intl.NumberFormat("es-ES", { style: "percent", minimumFractionDigits: d, maximumFractionDigits: d }).format(v);
+    const fmtNum = new Intl.NumberFormat("es-ES");
+    const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+    const $ = (id) => document.getElementById(id);
+
+    const BADGES = {
+      CONCENTRACION_ALTA: { clase: "bg-red-100 text-red-800 ring-red-600/30", icono: "▲", texto: "Concentración alta" },
+      RATING_CRITICO: { clase: "bg-amber-100 text-amber-800 ring-amber-600/30", icono: "◆", texto: "Rating crítico" },
+    };
+    const LIMITE_MAX_API = 1000;  // page_size máximo de GET /api/v1/operaciones
+
+    let datos = null;
+    let orden = { campo: "ranking", asc: true };
+    // Tramo visible de cada pestaña (offset base 0 + límite). En grupos pagina el navegador;
+    // en operaciones, la API (que también aplica los filtros).
+    const gr = { offset: 0, limite: 15 };
+    const ops = { offset: 0, limite: 20, grupo: null, search: "", peticion: 0 };
+
+    /**
+     * Paginador compacto «inicio-fin / total» con botones < y >.
+     * Al hacer clic en el rango se edita: «a-b» fija fila inicial y tamaño; «n» salta a la fila n.
+     */
+    class Paginador {
+      constructor(raiz, { nombre, limiteMax = Infinity, alCambiar }) {
+        this.limiteMax = limiteMax;
+        this.alCambiar = alCambiar;
+        this.offset = 0; this.limite = 1; this.total = 0; this.editando = false;
+        const flecha = (d) => `<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="${d}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+        raiz.innerHTML = `
+          <span>
+            <button type="button" class="pag-valor" title="Haz clic para escribir un rango (p. ej. 41-60) o una fila inicial"></button>
+            <input type="text" class="pag-input" hidden inputmode="numeric" aria-label="Rango de ${nombre} a mostrar">
+          </span>
+          <span class="pag-total"></span>
+          <span class="pag-botones">
+            <button type="button" class="pag-btn" data-paso="-1" aria-label="Página anterior de ${nombre}" title="Anterior">${flecha("M10 3 5 8l5 5")}</button>
+            <button type="button" class="pag-btn" data-paso="1" aria-label="Página siguiente de ${nombre}" title="Siguiente">${flecha("m6 3 5 5-5 5")}</button>
+          </span>`;
+        this.valor = raiz.querySelector(".pag-valor");
+        this.input = raiz.querySelector(".pag-input");
+        this.totalEl = raiz.querySelector(".pag-total");
+        [this.anterior, this.siguiente] = raiz.querySelectorAll(".pag-btn");
+
+        this.valor.addEventListener("click", () => this.editar());
+        this.input.addEventListener("keydown", (e) => {
+          if (e.key === "Enter") { e.preventDefault(); this.confirmar(); }
+          else if (e.key === "Escape") { e.preventDefault(); this.cerrarEdicion(); }
+        });
+        this.input.addEventListener("blur", () => this.confirmar());
+        this.anterior.addEventListener("click", () => this.alCambiar(Math.max(0, this.offset - this.limite), this.limite));
+        this.siguiente.addEventListener("click", () => this.alCambiar(this.offset + this.limite, this.limite));
+      }
+
+      actualizar(offset, limite, total) {
+        Object.assign(this, { offset, limite, total });
+        const fin = Math.min(offset + limite, total);
+        this.valor.textContent = total ? `${offset + 1}-${fin}` : "0-0";
+        this.valor.disabled = !total;
+        this.totalEl.textContent = `/ ${total}`;
+        this.anterior.disabled = offset <= 0;
+        this.siguiente.disabled = offset + limite >= total;
+      }
+
+      editar() {
+        if (!this.total) return;
+        this.editando = true;
+        this.input.value = this.valor.textContent;
+        this.valor.hidden = true;
+        this.input.hidden = false;
+        this.input.focus();
+        this.input.select();
+      }
+
+      cerrarEdicion() {
+        this.editando = false;
+        this.input.hidden = true;
+        this.valor.hidden = false;
+      }
+
+      confirmar() {
+        if (!this.editando) return;  // el blur que sigue a Enter/Escape no hace nada
+        const destino = this.interpretar(this.input.value);
+        this.cerrarEdicion();
+        if (destino) this.alCambiar(destino.offset, destino.limite);
+      }
+
+      /** «a-b» → filas a..b (b recortado al total); «n» → desde la fila n con el tamaño actual. */
+      interpretar(texto) {
+        const m = texto.trim().match(/^(\d+)\s*(?:[-–]\s*(\d+))?$/);
+        if (!m || !this.total) return null;
+        const a = Math.min(Math.max(1, Number(m[1])), this.total);
+        if (m[2] === undefined) return { offset: a - 1, limite: this.limite };
+        const b = Math.min(Number(m[2]), this.total);
+        if (b < a) return null;
+        return { offset: a - 1, limite: Math.min(b - a + 1, this.limiteMax) };
+      }
+    }
+
+    function badge(alerta) {
+      const b = BADGES[alerta];
+      if (!b) return "";
+      return `<span title="${alerta}" class="inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-semibold ring-1 ring-inset ${b.clase}">${b.icono} ${b.texto}</span>`;
+    }
+
+    function mostrarAviso(texto, tipo = "info") {
+      const el = $("aviso");
+      const clases = {
+        info: "border-acento-400 bg-acento-100 text-marino-900",
+        error: "border-red-300 bg-red-50 text-red-800",
+      };
+      el.className = `rounded-md border px-4 py-3 text-sm ${clases[tipo]}`;
+      el.textContent = texto;
+    }
+
+    // ---------------------------------------------------------------- KPIs y umbrales
+    function pintarKpis(r) {
+      const k = r.kpis;
+      $("meta").textContent =
+        `${r.motor} · ${fmtNum.format(k.num_operaciones)} operaciones · ${k.num_grupos} grupos · calculado ${new Date(r.generado_en).toLocaleString("es-ES")}`;
+      $("kpi-bruta").textContent = fmtEur.format(k.exposicion_bruta_total);
+      $("kpi-bruta-sub").textContent = `Garantías: ${fmtEur.format(k.garantias_total)}`;
+      $("kpi-ead").textContent = fmtEur.format(k.exposicion_neta_total);
+      $("kpi-ead-sub").textContent =
+        `${fmtPct(k.exposicion_bruta_total ? k.exposicion_neta_total / k.exposicion_bruta_total : 0, 1)} de la exposición bruta`;
+      $("kpi-el").textContent = fmtEur.format(k.perdida_esperada_total);
+      $("kpi-el-sub").textContent = `EL / EAD: ${fmtPct(k.ratio_el_ead)}`;
+      $("kpi-alertas").textContent = `${k.grupos_en_alerta} / ${k.num_grupos}`;
+      $("kpi-alertas-sub").innerHTML =
+        `<span class="text-red-700">▲ ${k.grupos_alerta_concentracion} concentración</span> · <span class="text-amber-700">◆ ${k.grupos_alerta_rating_critico} rating crítico</span>`;
+      $("tab-grupos").textContent = `Grupos Empresariales (${fmtNum.format(k.num_grupos)})`;
+      $("tab-operaciones").textContent = `Operaciones Individuales (${fmtNum.format(k.num_operaciones)})`;
+
+      const u = r.umbrales;
+      $("umbrales").innerHTML =
+        `<span class="font-semibold text-white">Reglas de gobernanza:</span> ` +
+        `<span class="text-red-300">▲ CONCENTRACION_ALTA</span> si EAD del grupo &gt; ${fmtEur.format(u.concentracion_euros)} o &gt; ${fmtPct(u.concentracion_peso, 0)} de la cartera · ` +
+        `<span class="text-amber-300">◆ RATING_CRITICO</span> si EAD con rating ${u.ratings_especulativos.map(esc).join(", ")} &gt; ${fmtEur.format(u.rating_critico_euros)}`;
+    }
+
+    // ---------------------------------------------------------------- Pestañas
+    function activarPestana(nombre) {
+      document.querySelectorAll("[role=tab]").forEach((t) => t.setAttribute("aria-selected", String(t.dataset.tab === nombre)));
+      $("panel-grupos").hidden = nombre !== "grupos";
+      $("panel-operaciones").hidden = nombre !== "operaciones";
+      if (nombre === "operaciones") cargarOperaciones();
+    }
+
+    // ---------------------------------------------------------------- Pestaña 1: grupos (paginación en el navegador)
+    function gruposFiltrados() {
+      const texto = $("buscador").value.trim().toLowerCase();
+      const soloAlertas = $("solo-alertas").checked;
+      return datos.grupos
+        .filter((g) => !soloAlertas || g.alertas.length)
+        .filter((g) => !texto || g.grupo_empresarial.toLowerCase().includes(texto) || (g.sector_principal || "").toLowerCase().includes(texto))
+        .sort((a, b) => {
+          const va = a[orden.campo], vb = b[orden.campo];
+          const c = typeof va === "string" ? va.localeCompare(vb, "es") : va - vb;
+          return orden.asc ? c : -c;
+        });
+    }
+
+    function pintarTabla() {
+      const filas = gruposFiltrados();
+      if (gr.offset >= filas.length) gr.offset = filas.length ? Math.floor((filas.length - 1) / gr.limite) * gr.limite : 0;
+      const pagina = filas.slice(gr.offset, gr.offset + gr.limite);
+      const maxPeso = Math.max(...datos.grupos.map((g) => g.peso_cartera), 0.0001);
+      const umbralPeso = datos.umbrales.concentracion_peso;
+
+      $("tabla-grupos").innerHTML = pagina.map((g) => {
+        const ancho = Math.max(2, (g.peso_cartera / maxPeso) * 100);
+        const colorBarra = g.alerta_concentracion ? "bg-red-600" : "bg-acento-500";
+        return `<tr class="fila-grupo ${g.alertas.length ? "bg-red-50/40" : ""} hover:bg-acento-100/60" tabindex="0"
+                    data-grupo="${esc(g.grupo_empresarial)}" title="Ver las ${g.num_operaciones} operaciones de ${esc(g.grupo_empresarial)}">
+          <td class="num px-4 py-2.5 text-slate-500">${g.ranking}</td>
+          <td class="px-4 py-2.5">
+            <div class="font-medium text-marino-900 underline decoration-slate-300 underline-offset-2">${esc(g.grupo_empresarial)}</div>
+            <div class="text-xs text-slate-500">${esc(g.sector_principal || "—")} · ${g.num_contrapartes} sociedad${g.num_contrapartes === 1 ? "" : "es"}</div>
+          </td>
+          <td class="num px-4 py-2.5 text-right">${g.num_operaciones}</td>
+          <td class="num whitespace-nowrap px-4 py-2.5 text-right font-medium" title="Bruto ${fmtEur.format(g.importe_bruto_euros)} − garantías ${fmtEur.format(g.garantia_euros)}">${fmtMill(g.exposicion_neta)}</td>
+          <td class="px-4 py-2.5">
+            <div class="flex items-center gap-2" title="${fmtPct(g.peso_cartera)} de la EAD total (umbral ${fmtPct(umbralPeso, 0)})">
+              <div class="h-2 w-24 rounded-sm bg-slate-100"><div class="barra h-2 ${colorBarra}" style="width:${ancho}%"></div></div>
+              <span class="num text-xs ${g.alerta_concentracion ? "font-semibold text-red-700" : "text-slate-600"}">${fmtPct(g.peso_cartera)}</span>
+            </div>
+          </td>
+          <td class="num px-4 py-2.5 text-right">${fmtEur.format(g.perdida_esperada)}</td>
+          <td class="num px-4 py-2.5 text-right ${g.alerta_rating_critico ? "font-semibold text-amber-700" : "text-slate-500"}">${g.exposicion_especulativa > 0 ? fmtMill(g.exposicion_especulativa) : "—"}</td>
+          <td class="px-4 py-2.5"><div class="flex flex-wrap gap-1">${g.alertas.map(badge).join("") || '<span class="text-xs text-slate-400">Sin alertas</span>'}</div></td>
+        </tr>`;
+      }).join("") || `<tr><td colspan="8" class="px-4 py-8 text-center text-slate-500">Ningún grupo coincide con el filtro.</td></tr>`;
+
+      paginadorGrupos.actualizar(gr.offset, gr.limite, filas.length);
+      document.querySelectorAll("th[data-orden]").forEach((th) => {
+        const marca = th.dataset.orden === orden.campo ? (orden.asc ? " ↑" : " ↓") : "";
+        th.textContent = th.textContent.replace(/ [↑↓]$/, "") + marca;
+      });
+    }
+
+    function verOperacionesDeGrupo(grupo) {
+      ops.grupo = grupo;
+      ops.search = "";
+      ops.offset = 0;
+      $("buscador-ops").value = "";
+      activarPestana("operaciones");
+    }
+
+    // ---------------------------------------------------------------- Pestaña 2: operaciones (paginación en la API)
+    function pintarFiltroGrupo() {
+      $("filtro-grupo").classList.toggle("hidden", !ops.grupo);
+      $("filtro-grupo").classList.toggle("flex", !!ops.grupo);
+      $("sin-filtro-grupo").classList.toggle("hidden", !!ops.grupo);
+      $("filtro-grupo-nombre").textContent = ops.grupo || "";
+    }
+
+    async function cargarOperaciones() {
+      pintarFiltroGrupo();
+      const params = new URLSearchParams({ offset: ops.offset, page_size: ops.limite });
+      if (ops.grupo) params.set("grupo", ops.grupo);
+      if (ops.search) params.set("search", ops.search);
+      const peticion = ++ops.peticion;  // descarta respuestas de búsquedas anteriores
+      $("tabla-operaciones").setAttribute("aria-busy", "true");
+      try {
+        const resp = await fetch(`/api/v1/operaciones?${params}`);
+        if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+        const r = await resp.json();
+        if (peticion !== ops.peticion) return;
+        if (r.total > 0 && r.offset >= r.total) {  // p. ej. tras filtrar estando en un tramo alto
+          ops.offset = Math.floor((r.total - 1) / ops.limite) * ops.limite;
+          return cargarOperaciones();
+        }
+        pintarOperaciones(r);
+      } catch (e) {
+        if (peticion === ops.peticion) mostrarAviso(`No se pudieron cargar las operaciones (${e.message}).`, "error");
+      } finally {
+        if (peticion === ops.peticion) $("tabla-operaciones").removeAttribute("aria-busy");
+      }
+    }
+
+    function pintarOperaciones(r) {
+      $("tabla-operaciones").innerHTML = r.items.map((o) => `
+        <tr class="hover:bg-slate-50">
+          <td class="num whitespace-nowrap px-4 py-2.5 font-mono text-xs text-slate-600">${esc(o.id_operacion)}</td>
+          <td class="px-4 py-2.5 font-medium text-marino-900">${esc(o.contraparte)}</td>
+          <td class="whitespace-nowrap px-4 py-2.5">
+            <button class="text-acento-500 hover:underline" data-grupo-op="${esc(o.grupo_empresarial)}" title="Filtrar por ${esc(o.grupo_empresarial)}">${esc(o.grupo_empresarial)}</button>
+          </td>
+          <td class="px-4 py-2.5 text-slate-600">${esc(o.sector)}</td>
+          <td class="num whitespace-nowrap px-4 py-2.5 text-right">${fmtEur.format(o.importe_bruto_euros)}</td>
+          <td class="num whitespace-nowrap px-4 py-2.5 text-right ${o.garantia_euros > o.importe_bruto_euros ? "text-acento-500" : "text-slate-600"}"
+              ${o.garantia_euros > o.importe_bruto_euros ? 'title="Garantía superior al importe: EAD = 0"' : ""}>${fmtEur.format(o.garantia_euros)}</td>
+          <td class="num whitespace-nowrap px-4 py-2.5 text-right font-medium">${fmtEur.format(o.exposicion_neta)}</td>
+          <td class="px-4 py-2.5">
+            <span class="inline-block rounded px-1.5 py-0.5 text-xs font-semibold ${o.es_especulativo ? "bg-amber-100 text-amber-800" : "bg-slate-100 text-slate-700"}"
+                  title="PD ${fmtPct(o.pd_estimada)} · LGD ${fmtPct(o.lgd_estimada, 1)}${o.es_especulativo ? " · rating especulativo" : ""}">${esc(o.rating_crediticio)}${o.es_especulativo ? " ◆" : ""}</span>
+          </td>
+          <td class="num whitespace-nowrap px-4 py-2.5 text-right">${fmtEur.format(o.perdida_esperada)}</td>
+        </tr>`).join("") || `<tr><td colspan="9" class="px-4 py-8 text-center text-slate-500">Ninguna operación coincide con la búsqueda.</td></tr>`;
+
+      // Pie de totales: sumas exactas (con céntimos) de todo lo filtrado, no solo de esta página.
+      const t = r.totales_filtrados;
+      $("pie-totales").classList.toggle("hidden", !r.total);
+      $("total-num-ops").textContent = fmtNum.format(r.total);
+      $("total-bruto").textContent = fmtEurExacto.format(t.importe_bruto_euros);
+      $("total-garantia").textContent = fmtEurExacto.format(t.garantia_euros);
+      $("total-ead").textContent = fmtEurExacto.format(t.exposicion_neta);
+      $("total-el").textContent = fmtEurExacto.format(t.perdida_esperada);
+
+      paginadorOps.actualizar(r.offset, r.page_size, r.total);
+    }
+
+    // ---------------------------------------------------------------- Sectores
+    function pintarSectores(r) {
+      const max = Math.max(...r.sectores.map((s) => s.exposicion_neta), 1);
+      $("lista-sectores").innerHTML = r.sectores.map((s) => `
+        <li class="group" title="${esc(s.sector)}: EAD ${fmtEur.format(s.exposicion_neta)} · EL ${fmtEur.format(s.perdida_esperada)} · ${s.num_operaciones} operaciones · ${s.num_grupos} grupos">
+          <div class="mb-1 flex items-baseline justify-between text-sm">
+            <span class="font-medium text-slate-700">${esc(s.sector)}</span>
+            <span class="num text-xs text-slate-500">${fmtMill(s.exposicion_neta)} · ${fmtPct(s.peso_cartera, 1)}</span>
+          </div>
+          <div class="h-3 w-full rounded-sm bg-slate-100">
+            <div class="barra h-3 bg-marino-700 transition-colors group-hover:bg-acento-500" style="width:${Math.max(1, (s.exposicion_neta / max) * 100)}%"></div>
+          </div>
+        </li>`).join("");
+    }
+
+    function pintar(r) {
+      datos = r;
+      pintarKpis(r);
+      pintarTabla();
+      pintarSectores(r);
+      if (!$("panel-operaciones").hidden) cargarOperaciones();
+    }
+
+    async function cargar() {
+      try {
+        const resp = await fetch("/api/v1/riesgo-cartera");
+        if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+        pintar(await resp.json());
+      } catch (e) {
+        mostrarAviso(`No se pudieron cargar los datos de la cartera (${e.message}).`, "error");
+      }
+    }
+
+    async function recalcular() {
+      const btn = $("btn-recalcular");
+      btn.disabled = true;
+      $("icono-spin").classList.remove("hidden");
+      $("txt-recalcular").textContent = "Ejecutando Spark…";
+      try {
+        const resp = await fetch("/api/v1/recalcular", { method: "POST" });
+        if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+        const r = await resp.json();
+        pintar(r.resumen);
+        mostrarAviso(`Pipeline PySpark ejecutado en ${r.duracion_segundos.toLocaleString("es-ES")} s: ${r.resumen.kpis.num_operaciones} operaciones procesadas, ${r.resumen.kpis.grupos_en_alerta} grupos en alerta.`);
+      } catch (e) {
+        mostrarAviso(`Error al ejecutar el pipeline (${e.message}).`, "error");
+      } finally {
+        btn.disabled = false;
+        $("icono-spin").classList.add("hidden");
+        $("txt-recalcular").textContent = "Ejecutar Pipeline PySpark";
+      }
+    }
+
+    // ---------------------------------------------------------------- Eventos
+    $("btn-recalcular").addEventListener("click", recalcular);
+    document.querySelectorAll("[role=tab]").forEach((t) => t.addEventListener("click", () => activarPestana(t.dataset.tab)));
+
+    const paginadorGrupos = new Paginador($("paginador-grupos"), {
+      nombre: "grupos",
+      alCambiar: (offset, limite) => { Object.assign(gr, { offset, limite }); if (datos) pintarTabla(); },
+    });
+    const paginadorOps = new Paginador($("paginador-ops"), {
+      nombre: "operaciones",
+      limiteMax: LIMITE_MAX_API,
+      alCambiar: (offset, limite) => { Object.assign(ops, { offset, limite }); cargarOperaciones(); },
+    });
+
+    $("buscador").addEventListener("input", () => { gr.offset = 0; if (datos) pintarTabla(); });
+    $("solo-alertas").addEventListener("change", () => { gr.offset = 0; if (datos) pintarTabla(); });
+    document.querySelectorAll("th[data-orden]").forEach((th) => th.addEventListener("click", () => {
+      const campo = th.dataset.orden;
+      orden = orden.campo === campo ? { campo, asc: !orden.asc } : { campo, asc: ["ranking", "grupo_empresarial"].includes(campo) };
+      gr.offset = 0;
+      if (datos) pintarTabla();
+    }));
+    $("tabla-grupos").addEventListener("click", (e) => {
+      const fila = e.target.closest("tr[data-grupo]");
+      if (fila) verOperacionesDeGrupo(fila.dataset.grupo);
+    });
+    $("tabla-grupos").addEventListener("keydown", (e) => {
+      const fila = e.target.closest("tr[data-grupo]");
+      if (fila && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); verOperacionesDeGrupo(fila.dataset.grupo); }
+    });
+
+    let temporizadorBusqueda;
+    $("buscador-ops").addEventListener("input", (e) => {
+      clearTimeout(temporizadorBusqueda);
+      temporizadorBusqueda = setTimeout(() => { ops.search = e.target.value.trim(); ops.offset = 0; cargarOperaciones(); }, 250);
+    });
+    $("quitar-grupo").addEventListener("click", () => { ops.grupo = null; ops.offset = 0; cargarOperaciones(); });
+    $("tabla-operaciones").addEventListener("click", (e) => {
+      const btn = e.target.closest("button[data-grupo-op]");
+      if (btn) { ops.grupo = btn.dataset.grupoOp; ops.offset = 0; cargarOperaciones(); }
+    });
+
+    cargar();
+  </script>
+</body>
+</html>
