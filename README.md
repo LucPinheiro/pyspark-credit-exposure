@@ -37,16 +37,17 @@ alertas, las 500 operaciones con filtros y paginación, y el desglose sectorial.
 
 ## Capturas
 
-<table>
-  <tr>
-    <td width="58%"><img src="docs/img/dashboard-general.png" alt="Vista general del dashboard: KPIs, grupos con alertas y exposición por sector"></td>
-    <td width="42%"><img src="docs/img/operaciones-filtradas.png" alt="Operaciones del Grupo Orión con la fila de totales filtrados"></td>
-  </tr>
-  <tr>
-    <td align="center"><sub>Vista general: 4 KPIs, reglas de gobernanza, ranking de grupos con alertas <code>CONCENTRACION_ALTA</code> (rojo) y <code>RATING_CRITICO</code> (ámbar), paginador compacto <code>1-15 / 60</code> y EAD por sector</sub></td>
-    <td align="center"><sub>Al pulsar «Grupo Orión»: sus 5 operaciones con EAD, rating y EL, y la fila <b>TOTAL FILTRADO</b> calculada por la API sobre todo el filtro</sub></td>
-  </tr>
-</table>
+<p align="center">
+  <img src="docs/img/dashboard-general.png" alt="Vista general del dashboard: KPIs, grupos con alertas y exposición por sector" width="100%">
+  <br>
+  <sub>Vista general: 4 KPIs, reglas de gobernanza, ranking de grupos con alertas <code>CONCENTRACION_ALTA</code> (rojo) y <code>RATING_CRITICO</code> (ámbar), paginador compacto <code>1-15 / 60</code> y EAD por sector</sub>
+</p>
+
+<p align="center">
+  <img src="docs/img/operaciones-filtradas.png" alt="Operaciones del Grupo Orión con la fila de totales filtrados" width="100%">
+  <br>
+  <sub>Al pulsar «Grupo Orión»: sus 5 operaciones con EAD, rating y EL, y la fila <b>TOTAL FILTRADO</b> calculada por la API sobre todo el filtro</sub>
+</p>
 
 Las capturas son reales y se generan automáticamente con Playwright
 ([`scripts/capturar_pantallas.py`](scripts/capturar_pantallas.py)) contra el contenedor en marcha.
