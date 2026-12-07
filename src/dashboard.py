@@ -15,7 +15,9 @@ from pathlib import Path
 import pyarrow.parquet as pq
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.concurrency import run_in_threadpool
-from fastapi.responses import FileResponse
+from fastapi.openapi.docs import get_redoc_html, get_swagger_ui_html
+from fastapi.responses import FileResponse, HTMLResponse
+from fastapi.staticfiles import StaticFiles
 from pyspark.sql import SparkSession
 
 from src import __version__, data_generator, spark_pipeline
@@ -24,6 +26,7 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name
 logger = logging.getLogger("pyspark_credit_exposure.dashboard")
 
 DIR_ESTATICOS = Path(__file__).parent / "static"
+DIR_IMAGENES = DIR_ESTATICOS / "img"
 
 # Una única SparkSession por proceso. Si la crea este módulo, la detiene al apagar; si la
 # inyectan los tests (asignando `_spark`), no la toca.
@@ -117,12 +120,40 @@ app = FastAPI(
                 "Prueba de concepto con datos sintéticos.",
     version=__version__,
     lifespan=lifespan,
+    # /docs y /redoc se definen abajo para usar la logomarca como favicon (SPEC §3.4.3).
+    docs_url=None,
+    redoc_url=None,
 )
+app.mount("/static", StaticFiles(directory=DIR_ESTATICOS), name="static")
 
 
 @app.get("/", include_in_schema=False)
 def dashboard() -> FileResponse:
     return FileResponse(DIR_ESTATICOS / "index.html", media_type="text/html")
+
+
+@app.get("/favicon.png", include_in_schema=False)
+@app.get("/favicon.ico", include_in_schema=False)
+def favicon_png() -> FileResponse:
+    """Icono en PNG 64×64. /favicon.ico es la ruta que piden los navegadores por defecto."""
+    return FileResponse(DIR_IMAGENES / "favicon.png", media_type="image/png")
+
+
+@app.get("/favicon.svg", include_in_schema=False)
+def favicon_svg() -> FileResponse:
+    return FileResponse(DIR_IMAGENES / "icono.svg", media_type="image/svg+xml")
+
+
+@app.get("/docs", include_in_schema=False)
+def documentacion_swagger() -> HTMLResponse:
+    return get_swagger_ui_html(
+        openapi_url=app.openapi_url, title=f"{app.title} · Documentación", swagger_favicon_url="/favicon.png",
+    )
+
+
+@app.get("/redoc", include_in_schema=False)
+def documentacion_redoc() -> HTMLResponse:
+    return get_redoc_html(openapi_url=app.openapi_url, title=f"{app.title} · ReDoc", redoc_favicon_url="/favicon.png")
 
 
 @app.get("/health")

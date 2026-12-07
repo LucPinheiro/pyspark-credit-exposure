@@ -6,13 +6,14 @@
 | Campo | Valor |
 |---|---|
 | Servicio | `pyspark-credit-exposure` |
-| Versión de la spec | `0.4.1` |
+| Versión de la spec | `0.5.0` |
 | Ámbito | Prueba de Concepto (no productivo). Proyecto personal, no afiliado a ninguna entidad financiera ni basado en información interna. Todos los datos son **sintéticos** y los nombres de grupos y contrapartes, **ficticios**. |
 | Stack | Python 3.11, Apache Spark 3.5.3 (PySpark + Spark SQL), Parquet, FastAPI, Uvicorn, PyArrow, pytest, Docker (JRE) |
 
 ### Historial de cambios
 | Versión | Cambio |
 |---|---|
+| 0.5.0 | **Logomarca propia** del producto (§3.4.3): icono (cartera en anillo con el segmento concentrado en ámbar y una chispa de Spark) y logotipo horizontal en versión clara y oscura. Se usa en la cabecera del dashboard, como favicon del dashboard y de `/docs` y `/redoc`, y en el README. Nuevas rutas `GET /favicon.ico`, `/favicon.png`, `/favicon.svg` y ficheros estáticos en `/static/…`. API `0.5.0`. |
 | 0.4.1 | Documentación y gobernanza del desarrollo asistido por IA: `CLAUDE.md`, comando `/spec-change`, capturas reales del dashboard generadas con Playwright (`scripts/capturar_pantallas.py`, herramienta de desarrollo fuera de `requirements.txt`) y README con ejemplos reales de la cartera. Sin cambios de comportamiento; la API sigue en `0.4.0`. |
 | 0.4.0 | **Paginador compacto** arriba a la derecha de la tabla en ambas pestañas: rango `1-20 / 500` editable al hacer clic (rango arbitrario o fila inicial) y botones `<` `>`; se retiran los botones *Anterior / Siguiente*, el texto «Mostrando…» y el selector `10 / 20 / 50` (§3.4.2). `GET /api/v1/operaciones` admite `offset` para rangos que no caen en límite de página y `page_size` hasta `1000`; la respuesta incluye `offset` (§3.4.1). API `0.4.0`. |
 | 0.3.0 | `GET /api/v1/operaciones` devuelve `totales_filtrados`: sumas de importe bruto, garantía, EAD y EL sobre **todas** las operaciones que cumplen el filtro, no solo la página (§3.4.1). La tabla de operaciones muestra una fila «TOTAL FILTRADO (N operaciones)» en el pie (§3.4.2). API `0.3.0`. |
@@ -169,7 +170,11 @@ Salidas:
 | Método | Ruta | Respuesta |
 |---|---|---|
 | `GET` | `/` | Dashboard HTML |
-| `GET` | `/health` | `{"status": "ok", "servicio": "pyspark-credit-exposure", "version": "0.4.0", "spark_version": "3.5.3", "datos_disponibles": true}` |
+| `GET` | `/favicon.ico`, `/favicon.png` | Icono en PNG 64×64 (`/favicon.ico` es la ruta que piden los navegadores por defecto) |
+| `GET` | `/favicon.svg` | Icono vectorial |
+| `GET` | `/static/…` | Ficheros estáticos de la interfaz (`img/logo.svg`, `img/logo-oscuro.svg`, `img/icono.svg`…) |
+| `GET` | `/docs`, `/redoc` | Documentación OpenAPI con la logomarca como favicon |
+| `GET` | `/health` | `{"status": "ok", "servicio": "pyspark-credit-exposure", "version": "0.5.0", "spark_version": "3.5.3", "datos_disponibles": true}` |
 | `GET` | `/api/v1/riesgo-cartera` | Contenido de `resumen_dashboard.json` (503 si aún no existe) |
 | `GET` | `/api/v1/operaciones` | Operaciones individuales paginadas y filtradas (§3.4.1) |
 | `POST` | `/api/v1/recalcular` | Re-ejecuta el pipeline Spark (genera el CSV si falta) y devuelve `{"estado": "ok", "duracion_segundos": …, "resumen": {…}}` |
@@ -181,6 +186,18 @@ Salidas:
 - Interfaz: 4 tarjetas KPI (Exposición Bruta, EAD, EL, Grupos en Alerta), tabla con pestañas
   (§3.4.2), desglose por sector en barras horizontales con tooltip y botón «Ejecutar Pipeline
   PySpark». Estilo corporativo sobrio (azul marino) **sin logotipos ni marcas de entidades reales**.
+
+#### 3.4.3 Logomarca
+
+- **Icono** (`src/static/img/icono.svg`): cuadrado azul marino `#0B1F3A` con esquinas redondeadas
+  (misma familia visual que `contract-risk-analyzer`); dentro, la cartera como un **anillo** de tres
+  segmentos (`#1D5FA8`, `#9CC3EE` y uno en ámbar `#F2A93B` que representa la concentración) y una
+  **chispa** blanca de cuatro puntas en el centro (Spark). Debe reconocerse a 16 px.
+- **Logotipo horizontal**: icono + «PySpark Credit Exposure» + «CORPORATE & INVESTMENT BANKING».
+  `logo.svg` para fondos claros y `logo-oscuro.svg` para fondos oscuros (texto claro).
+- **Favicon**: `favicon.svg` (navegadores modernos) y `favicon.png` 64×64 rasterizado desde el SVG;
+  el dashboard declara ambos y `/docs` y `/redoc` usan el PNG.
+- Es una marca propia y ficticia: no reproduce logotipos ni colores corporativos de entidades reales.
 
 #### 3.4.1 `GET /api/v1/operaciones`
 
@@ -287,4 +304,5 @@ Salidas:
 | A6 | §3.4.1 filtros `grupo` (exacto) y `search` (sin mayúsculas ni tildes), combinados | `test_a6_operaciones_filtros` |
 | A7 | §3.4.1 parámetros fuera de rango → 422 (`page_size` 0 y 1001, `page` 0, `offset` −1) | `test_a7_operaciones_validacion` |
 | A9 | §3.4.1 `offset`: rango arbitrario `45-70`, prioridad sobre `page`, `page_size` 500 devuelve toda la cartera y `offset` fuera de rango → `[]` | `test_a9_operaciones_offset` |
+| A10 | §3.4.3 favicon (`.ico`, `.png`, `.svg`), logotipos en `/static/img/`, enlace del favicon en el dashboard y en `/docs` y `/redoc` | `test_a10_logomarca_y_favicon` |
 | A8 | §3.4.1 `totales_filtrados` sobre todo el filtro (no la página), iguales a los KPIs sin filtro y `0.0` sin resultados | `test_a8_operaciones_totales_filtrados` |

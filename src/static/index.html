@@ -4,6 +4,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Credit Exposure Monitor · CIB</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="icon" href="/favicon.png" type="image/png" sizes="64x64">
+  <link rel="apple-touch-icon" href="/favicon.png">
   <script src="https://cdn.tailwindcss.com"></script>
   <script>
     tailwind.config = {
@@ -50,10 +53,13 @@
   <!-- Cabecera -->
   <header class="bg-marino-900 text-white">
     <div class="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-6 py-5">
-      <div>
-        <p class="text-xs font-semibold uppercase tracking-[0.2em] text-acento-400">Corporate &amp; Investment Banking · Riesgo de Crédito</p>
-        <h1 class="mt-1 text-2xl font-semibold">Credit Exposure Monitor</h1>
-        <p id="meta" class="mt-1 text-sm text-slate-300">Cargando datos…</p>
+      <div class="flex items-center gap-4">
+        <img src="/static/img/icono.svg" alt="" width="56" height="56" class="h-14 w-14 shrink-0 rounded-[14px] ring-1 ring-white/15">
+        <div>
+          <p class="text-xs font-semibold uppercase tracking-[0.2em] text-acento-400">Corporate &amp; Investment Banking · Riesgo de Crédito</p>
+          <h1 class="mt-1 text-2xl font-semibold">Credit Exposure Monitor</h1>
+          <p id="meta" class="mt-1 text-sm text-slate-300">Cargando datos…</p>
+        </div>
       </div>
       <button id="btn-recalcular"
               class="inline-flex items-center gap-2 rounded-md bg-acento-500 px-4 py-2.5 text-sm font-semibold text-white shadow hover:bg-acento-400 focus:outline-none focus:ring-2 focus:ring-acento-400 focus:ring-offset-2 focus:ring-offset-marino-900 disabled:cursor-wait disabled:opacity-70">

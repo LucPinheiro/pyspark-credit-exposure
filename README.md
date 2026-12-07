@@ -1,4 +1,9 @@
-<h1 align="center">PySpark Credit Exposure</h1>
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="src/static/img/logo-oscuro.svg">
+    <img src="src/static/img/logo.svg" alt="PySpark Credit Exposure" width="380">
+  </picture>
+</p>
 
 <p align="center">
   <strong>Exposición crediticia de una cartera corporativa calculada en batch con Apache Spark: EAD, pérdida esperada y concentración de riesgo con alertas de gobernanza.</strong>
@@ -188,12 +193,13 @@ docker compose down
 | `GET` | `/api/v1/riesgo-cartera` | Resumen calculado por Spark: KPIs, umbrales, ranking de grupos y sectores |
 | `GET` | `/api/v1/operaciones` | Las 500 operaciones con EAD y EL, paginadas y filtrables, con `totales_filtrados` |
 | `POST` | `/api/v1/recalcular` | Re-ejecuta el pipeline Spark y devuelve el nuevo resumen |
-| `GET` | `/docs` | Documentación OpenAPI |
+| `GET` | `/docs`, `/redoc` | Documentación OpenAPI (con la logomarca como favicon) |
+| `GET` | `/favicon.ico`, `/favicon.png`, `/favicon.svg` | Icono del producto |
 
 **`GET /health`**
 
 ```json
-{"status": "ok", "servicio": "pyspark-credit-exposure", "version": "0.4.0", "spark_version": "3.5.3", "datos_disponibles": true}
+{"status": "ok", "servicio": "pyspark-credit-exposure", "version": "0.5.0", "spark_version": "3.5.3", "datos_disponibles": true}
 ```
 
 **`GET /api/v1/operaciones`**
@@ -250,6 +256,8 @@ docker compose exec spark-dashboard python -m src.spark_pipeline
   Haz clic en `1-20` para escribir un rango (`41-60`, `1-500`) o una fila inicial (`120`) y pulsa
   `Enter`.
 - **Exposición por sector** en barras horizontales con el detalle al pasar el ratón.
+- **Logomarca propia:** la cartera como un anillo con el segmento concentrado en ámbar y una
+  chispa de Spark en el centro. Aparece en la cabecera, como favicon y en `/docs`.
 
 Para regenerar las capturas (Playwright en un entorno aparte, no en `requirements.txt`):
 
@@ -273,7 +281,7 @@ Spark necesita una JVM, así que los tests se ejecutan **dentro del contenedor**
 docker compose exec spark-dashboard pytest -v
 ```
 
-36 tests, en unos 15 segundos:
+37 tests, en unos 15 segundos:
 
 | Bloque | Qué cubre |
 |---|---|
@@ -281,7 +289,7 @@ docker compose exec spark-dashboard pytest -v
 | C, R | Ambas alertas, incluido el valor exacto del umbral (10 M€, 2 M€), la agregación de varias operaciones y que `BB+`/`BB` no cuentan |
 | S, G | Esquema estricto (falla con un dato inválido) y generador determinista |
 | P | Pipeline extremo a extremo: Parquet leído con PyArrow y JSON coherentes con los KPIs |
-| A | Endpoints: `/health`, resumen, recálculo, paginación, `offset`, filtros, totales filtrados y validación (422) |
+| A | Endpoints: `/health`, resumen, recálculo, paginación, `offset`, filtros, totales filtrados, validación (422), logomarca y favicon |
 
 La trazabilidad test ↔ requisito está en [SPEC §6](SPEC.md#6-trazabilidad-de-tests-teststest_pipelinepy).
 
@@ -347,7 +355,9 @@ pyspark-credit-exposure/
 │   ├── data_generator.py        Cartera sintética reproducible (500 operaciones, seed=42)
 │   ├── spark_pipeline.py        Motor ETL: PySpark + Spark SQL + Window Functions
 │   ├── dashboard.py             API y dashboard FastAPI
-│   └── static/index.html        Interfaz web (Tailwind)
+│   └── static/
+│       ├── index.html           Interfaz web (Tailwind)
+│       └── img/                 Logomarca (logo.svg, logo-oscuro.svg), icono y favicon.png
 ├── tests/test_pipeline.py       Tests unitarios, de pipeline y de API
 ├── scripts/
 │   └── capturar_pantallas.py    Capturas del README con Playwright (herramienta de desarrollo)

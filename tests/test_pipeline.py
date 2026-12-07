@@ -389,3 +389,28 @@ def test_a9_operaciones_offset(cliente):
     fuera = cliente.get("/api/v1/operaciones", params={"offset": 500}).json()
     assert fuera["items"] == [] and fuera["total"] == 500
     assert fuera["totales_filtrados"] == todo["totales_filtrados"]
+
+
+def test_a10_logomarca_y_favicon(cliente):
+    for ruta in ("/favicon.ico", "/favicon.png"):
+        r = cliente.get(ruta)
+        assert r.status_code == 200
+        assert r.headers["content-type"] == "image/png"
+        assert r.content[:8] == b"\x89PNG\r\n\x1a\n"
+
+    svg = cliente.get("/favicon.svg")
+    assert svg.status_code == 200
+    assert svg.headers["content-type"].startswith("image/svg+xml")
+    assert "<svg" in svg.text
+
+    for logo in ("logo.svg", "logo-oscuro.svg", "icono.svg"):
+        r = cliente.get(f"/static/img/{logo}")
+        assert r.status_code == 200 and "<svg" in r.text
+    assert "PySpark Credit Exposure" in cliente.get("/static/img/logo.svg").text
+
+    html = cliente.get("/").text
+    assert 'href="/favicon.svg"' in html and 'href="/favicon.png"' in html
+    for docs in ("/docs", "/redoc"):
+        r = cliente.get(docs)
+        assert r.status_code == 200
+        assert "/favicon.png" in r.text
