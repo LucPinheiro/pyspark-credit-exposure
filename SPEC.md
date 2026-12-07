@@ -6,13 +6,14 @@
 | Campo | Valor |
 |---|---|
 | Servicio | `pyspark-credit-exposure` |
-| Versión de la spec | `0.4.0` |
+| Versión de la spec | `0.4.1` |
 | Ámbito | Prueba de Concepto (no productivo). Proyecto personal, no afiliado a ninguna entidad financiera ni basado en información interna. Todos los datos son **sintéticos** y los nombres de grupos y contrapartes, **ficticios**. |
 | Stack | Python 3.11, Apache Spark 3.5.3 (PySpark + Spark SQL), Parquet, FastAPI, Uvicorn, PyArrow, pytest, Docker (JRE) |
 
 ### Historial de cambios
 | Versión | Cambio |
 |---|---|
+| 0.4.1 | Documentación y gobernanza del desarrollo asistido por IA: `CLAUDE.md`, comando `/spec-change`, capturas reales del dashboard generadas con Playwright (`scripts/capturar_pantallas.py`, herramienta de desarrollo fuera de `requirements.txt`) y README con ejemplos reales de la cartera. Sin cambios de comportamiento; la API sigue en `0.4.0`. |
 | 0.4.0 | **Paginador compacto** arriba a la derecha de la tabla en ambas pestañas: rango `1-20 / 500` editable al hacer clic (rango arbitrario o fila inicial) y botones `<` `>`; se retiran los botones *Anterior / Siguiente*, el texto «Mostrando…» y el selector `10 / 20 / 50` (§3.4.2). `GET /api/v1/operaciones` admite `offset` para rangos que no caen en límite de página y `page_size` hasta `1000`; la respuesta incluye `offset` (§3.4.1). API `0.4.0`. |
 | 0.3.0 | `GET /api/v1/operaciones` devuelve `totales_filtrados`: sumas de importe bruto, garantía, EAD y EL sobre **todas** las operaciones que cumplen el filtro, no solo la página (§3.4.1). La tabla de operaciones muestra una fila «TOTAL FILTRADO (N operaciones)» en el pie (§3.4.2). API `0.3.0`. |
 | 0.2.0 | **Exploración de operaciones individuales**: el pipeline guarda las 500 operaciones calculadas en `operaciones_procesadas.parquet` (§3.3) y el nuevo endpoint `GET /api/v1/operaciones` las sirve paginadas y filtradas por grupo o búsqueda (§3.4.1). Interfaz con pestañas «Grupos Empresariales» (paginada de 15 en 15) y «Operaciones Individuales»; al pulsar un grupo se abre su lista de operaciones (§3.4.2). API `0.2.0`. |
